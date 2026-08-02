@@ -1,20 +1,25 @@
 ---
-interface Props {
-  initialCode: string;
-}
+import { SANDBOX_EXAMPLES } from './sandboxExamples';
 
-const { initialCode } = Astro.props;
-// Extreme trim to ensure no blank lines at start
-const trimmedCode = initialCode?.replace(/^\s+|\s+$/g, '');
+const initialCode = SANDBOX_EXAMPLES[0].code;
 ---
 
 <div class="sandbox-shell not-content" data-fscript-sandbox>
   <!-- Pass the initial code via a script tag to preserve exact characters -->
-  <script type="text/plain" data-role="initial-code" set:html={trimmedCode}></script>
+  <script is:inline type="text/plain" data-role="initial-code" set:html={initialCode}></script>
   
   <div class="sandbox-toolbar">
-    <div class="sandbox-status-area">
-      <span class="sandbox-status" data-role="status">Loading compiler...</span>
+    <div class="sandbox-toolbar-start">
+      <label class="sandbox-example-label" for="sandbox-example">Example</label>
+      <select class="sandbox-example-select" id="sandbox-example" data-role="example">
+        <option value="" disabled>Custom / shared code</option>
+        {SANDBOX_EXAMPLES.map((example) => (
+          <option value={example.id}>{example.title}</option>
+        ))}
+      </select>
+      <div class="sandbox-status-area">
+        <span class="sandbox-status" data-role="status">Loading compiler...</span>
+      </div>
     </div>
     <div class="sandbox-actions">
       <button type="button" class="sandbox-btn sandbox-btn-primary" data-role="run">Run</button>
@@ -90,6 +95,36 @@ const trimmedCode = initialCode?.replace(/^\s+|\s+$/g, '');
     font-family: var(--sl-font-mono);
   }
 
+  .sandbox-toolbar-start {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .sandbox-example-label {
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .sandbox-example-select {
+    width: min(17rem, 36vw);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 4px;
+    background: #1e293b;
+    color: #f8fafc;
+    padding: 0.35rem 2rem 0.35rem 0.6rem;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .sandbox-example-select:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+  }
+
   .sandbox-actions {
     display: flex;
     gap: 0.5rem;
@@ -154,6 +189,21 @@ const trimmedCode = initialCode?.replace(/^\s+|\s+$/g, '');
     .sandbox-panels {
       grid-template-columns: 1fr;
       grid-template-rows: 1.5fr 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .sandbox-toolbar {
+      gap: 0.5rem;
+    }
+
+    .sandbox-example-label,
+    .sandbox-status-area {
+      display: none;
+    }
+
+    .sandbox-example-select {
+      width: min(15rem, 55vw);
     }
   }
 </style>

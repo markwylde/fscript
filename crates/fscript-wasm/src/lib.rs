@@ -85,6 +85,21 @@ mod tests {
     }
 
     #[test]
+    fn run_result_materializes_nested_deferred_output() {
+        let result = run_result(
+            "import Task from 'std:task'\n\
+             work = Task.defer((): Number => 40 + 2)\n\
+             summary = { direct: work, answers: [work, { nested: work }] }",
+        );
+
+        assert!(result.ok);
+        assert_eq!(
+            result.output,
+            Some("{ answers: [42, { nested: 42 }], direct: 42 }".to_owned())
+        );
+    }
+
+    #[test]
     fn run_result_reports_diagnostics_for_invalid_programs() {
         let result = run_result("message = missing");
 

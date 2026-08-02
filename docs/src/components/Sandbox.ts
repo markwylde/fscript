@@ -4,6 +4,7 @@ import initWasm, {
   check as wasmCheck,
   run as wasmRun,
 } from '../generated/fscript-wasm/fscript_wasm.js';
+import { SANDBOX_EXAMPLES } from './sandboxExamples';
 
 const LANGUAGE_ID = 'fscript';
 const MODEL_URI = monaco.Uri.parse('inmemory://model/sandbox.fs');
@@ -27,14 +28,6 @@ type SandboxResult = {
   pretty_error?: string;
   diagnostic?: SandboxDiagnostic;
 };
-
-declare global {
-  interface Window {
-    MonacoEnvironment?: {
-      getWorker: () => Worker;
-    };
-  }
-}
 
 if (!window.MonacoEnvironment) {
   window.MonacoEnvironment = {
@@ -62,16 +55,20 @@ async function mountSandbox(root: HTMLElement) {
   registerLanguage();
 
   const codeElement = root.querySelector<HTMLElement>('[data-role="initial-code"]');
-  const initialCode = (codeElement?.textContent || readCodeFromHash()).trim();
+  const sharedCode = readCodeFromHash();
+  const initialCode = (sharedCode || codeElement?.textContent || SANDBOX_EXAMPLES[0].code).trim();
   const editorElement = root.querySelector<HTMLElement>('[data-role="editor"]');
   const outputElement = root.querySelector<HTMLElement>('[data-role="output"]');
   const statusElement = root.querySelector<HTMLElement>('[data-role="status"]');
   const runButton = root.querySelector<HTMLButtonElement>('[data-role="run"]');
   const shareButton = root.querySelector<HTMLButtonElement>('[data-role="share"]');
+  const exampleSelect = root.querySelector<HTMLSelectElement>('[data-role="example"]');
 
-  if (!editorElement || !outputElement || !statusElement || !runButton || !shareButton) {
+  if (!editorElement || !outputElement || !statusElement || !runButton || !shareButton || !exampleSelect) {
     return;
   }
+
+  exampleSelect.value = findExampleId(initialCode);
 
   const model = monaco.editor.createModel(initialCode, LANGUAGE_ID, MODEL_URI);
   const editor = monaco.editor.create(editorElement, {
@@ -137,10 +134,15 @@ async function mountSandbox(root: HTMLElement) {
 
   let checkTimer: number | undefined;
 
+  let loadingExample = false;
+
   model.onDidChangeContent(() => {
     window.clearTimeout(checkTimer);
     const code = model.getValue();
     persistCode(code);
+    if (!loadingExample) {
+      exampleSelect.value = findExampleId(code);
+    }
     setStatus(statusElement, 'Checking...');
 
     checkTimer = window.setTimeout(async () => {
@@ -148,6 +150,22 @@ async function mountSandbox(root: HTMLElement) {
       syncDiagnostics(model, result.diagnostic);
       setReadyState(statusElement, result);
     }, 220);
+  });
+
+  exampleSelect.addEventListener('change', () => {
+    const example = SANDBOX_EXAMPLES.find(({ id }) => id === exampleSelect.value);
+    if (!example) {
+      return;
+    }
+
+    loadingExample = true;
+    model.setValue(example.code);
+    loadingExample = false;
+    exampleSelect.value = example.id;
+    editor.setPosition({ lineNumber: 1, column: 1 });
+    editor.revealLine(1);
+    editor.focus();
+    outputElement.textContent = 'Press Run to execute the current program.';
   });
 
   runButton.addEventListener('click', async () => {
@@ -387,4 +405,8 @@ function persistCode(code: string) {
   const url = new URL(window.location.href);
   url.hash = `${HASH_PREFIX}${encodeURIComponent(code)}`;
   history.replaceState(null, '', url);
+}
+
+function findExampleId(code: string) {
+  return SANDBOX_EXAMPLES.find((example) => example.code.trim() === code.trim())?.id ?? '';
 }

@@ -96,7 +96,7 @@ fn execute_module(
     }
 
     let last_value = last_value
-        .map(|value| force_value(value, None).map_err(runtime_control_to_error))
+        .map(|value| materialize_value(value, None).map_err(runtime_control_to_error))
         .transpose()?;
     let exports = module
         .exports
@@ -579,6 +579,32 @@ fn force_value(value: Value, yield_values: YieldValues<'_>) -> RuntimeEval<Value
             resolve_deferred_outcome(outcome, yield_values)
         }
         other => Ok(other),
+    }
+}
+
+/// Fully resolves a value as it crosses the observable program-result boundary.
+///
+/// Records, arrays, and sequences remain lazy during ordinary evaluation. Once a
+/// complete program result is returned to a host, however, every reachable value
+/// is observable and deferred work must no longer leak as an opaque task handle.
+fn materialize_value(value: Value, yield_values: YieldValues<'_>) -> RuntimeEval<Value> {
+    match force_value(value, yield_values)? {
+        Value::Record(fields) => fields
+            .into_iter()
+            .map(|(name, value)| materialize_value(value, yield_values).map(|value| (name, value)))
+            .collect::<RuntimeEval<BTreeMap<_, _>>>()
+            .map(Value::Record),
+        Value::Array(items) => items
+            .into_iter()
+            .map(|value| materialize_value(value, yield_values))
+            .collect::<RuntimeEval<Vec<_>>>()
+            .map(Value::Array),
+        Value::Sequence(items) => items
+            .into_iter()
+            .map(|value| materialize_value(value, yield_values))
+            .collect::<RuntimeEval<Vec<_>>>()
+            .map(Value::Sequence),
+        value => Ok(value),
     }
 }
 

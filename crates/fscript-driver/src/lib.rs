@@ -3245,6 +3245,21 @@ mod tests {
     }
 
     #[test]
+    fn run_source_materializes_nested_deferred_values_in_the_final_result() {
+        let summary = run_source(
+            "import Task from 'std:task'\n\
+             work = Task.defer((): Number => 40 + 2)\n\
+             summary = { direct: work, answers: [work, { nested: work }] }",
+        )
+        .expect("nested deferred results should execute when observed");
+
+        assert_eq!(
+            summary.last_value.map(|value| value.to_string()),
+            Some("{ answers: [42, { nested: 42 }], direct: 42 }".to_owned())
+        );
+    }
+
+    #[test]
     fn run_file_supports_std_task_defer_and_force() {
         let path = write_temp_file(
             "task-force",
